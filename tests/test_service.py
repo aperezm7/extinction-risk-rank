@@ -165,6 +165,53 @@ def test_k_cannot_exceed_n(client):
     assert response.status_code == 422
 
 
+def test_bad_request_returns_a_suggestion(client):
+    unknown = client.get("/species/Not a mammal")
+    assert unknown.status_code == 404
+    assert unknown.json()["suggestion"] == "Varecia rubra"
+
+    for name in (
+        "Bettongia anhydra",
+        "Oryx dammah",
+        "Acratocnus odontrigonus",
+        "Abditomys latidens",
+    ):
+        dropped = client.get(f"/species/{name}")
+        assert dropped.status_code == 404
+        assert dropped.json()["suggestion"] == "Varecia rubra"
+        assert "EP, EX, EW, and DD" in dropped.json()["detail"]
+
+    missing_order = client.get("/watchlist", params={"order": "NotAnOrder", "n": 5})
+    assert missing_order.status_code == 404
+    assert missing_order.json()["suggestion"] == "Carnivora"
+
+    too_wide = client.get("/watchlist", params={"order": "Carnivora", "n": 5, "k": 6})
+    assert too_wide.status_code == 422
+    assert too_wide.json()["suggestion"] == "order=Carnivora&n=20&k=5"
+
+    schema = client.app.openapi()
+    species = schema["paths"]["/species/{name}"]["get"]
+    watch = schema["paths"]["/watchlist"]["get"]
+    name_param = next(item for item in species["parameters"] if item["name"] == "name")
+    order_param = next(item for item in watch["parameters"] if item["name"] == "order")
+    n_param = next(item for item in watch["parameters"] if item["name"] == "n")
+    assert name_param["schema"]["examples"] == ["Varecia rubra"]
+    assert name_param["examples"]["scored"]["value"] == "Varecia rubra"
+    assert order_param["schema"]["examples"] == ["Carnivora"]
+    assert order_param["examples"]["carnivora"]["value"] == "Carnivora"
+    assert n_param["schema"]["examples"] == [20]
+    assert n_param["examples"]["twenty"]["value"] == 20
+    assert species["responses"]["404"]["content"]["application/json"]["example"]["suggestion"] == (
+        "Varecia rubra"
+    )
+    assert watch["responses"]["404"]["content"]["application/json"]["example"]["suggestion"] == (
+        "Carnivora"
+    )
+    assert watch["responses"]["422"]["content"]["application/json"]["example"]["suggestion"] == (
+        "order=Carnivora&n=20&k=5"
+    )
+
+
 def test_metrics(client):
     body = client.get("/metrics").json()
     assert body["model"] == "HistGradientBoostingClassifier"

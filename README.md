@@ -63,7 +63,7 @@ python -m services.model.train --species data/cache/species.csv
 | GET | `/metrics` | Family-holdout ROC AUC and top-decile precision on the full labeled set. |
 | GET | `/health` | `{"status": "ok"}` |
 
-Unknown species and unknown orders are 404. EP, EX, EW, and DD names are 404. `k` larger than `n` is 422.
+Unknown species and unknown orders are 404. EP, EX, EW, and DD names are 404. `k` larger than `n` is 422. Each of those responses includes `suggestion`: `Varecia rubra` for a name, `Carnivora` for an order, and `order=Carnivora&n=20&k=5` when `k` is larger than `n`. `/docs` prefills the species path with `Varecia rubra` and the watchlist query with `order=Carnivora&n=20`.
 
 ## Challenges
 
